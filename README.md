@@ -18,6 +18,16 @@ Three production-tested n8n workflows from the X-Place stack, cleaned of all cre
 
 Use publishable keys only and keep service keys out of workflows. Test with your own data, never with real customer data.
 
+## Agent skill
+
+This repository ships an agent skill in `skills/n8n-lead-monitoring-and-autoposting`. Install it with:
+
+```
+npx skills add pt-svg/n8n-xplace-workflows
+```
+
+Agents that support skills (for example Claude) then know when and how to set these workflows up.
+
 ## License
 
 MIT
