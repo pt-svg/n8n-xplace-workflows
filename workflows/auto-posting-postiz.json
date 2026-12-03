@@ -1,0 +1,401 @@
+{
+  "name": "Auto-posting via Postiz",
+  "nodes": [
+    {
+      "id": "e471d0c8-2d78-43a5-ae15-d6715c2c214d",
+      "name": "Every 15 min",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -400,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "40cf579f-4433-4f1c-9da5-1b5960bd3536",
+      "name": "Get ready posts",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -120,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "<YOUR_SHEET_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "ContentQueue",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Status",
+              "lookupValue": "Ready"
+            }
+          ]
+        },
+        "combineFilters": "AND",
+        "options": {
+          "returnAllMatches": "returnAllMatches"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "<YOUR_CREDENTIAL_ID>",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "0859a71e-526f-401d-b733-f8f0ca52f7c8",
+      "name": "Download media",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        30,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.MediaURL }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "51df7110-061c-401b-aab2-df6a725bdb4d",
+      "name": "Upload media to Postiz",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        180,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.postiz.com/public/v1/upload",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "<YOUR_CREDENTIAL_ID>",
+          "name": "Postiz API Key"
+        }
+      }
+    },
+    {
+      "id": "50b6d7c2-a15b-4ce8-a076-3a85296c8889",
+      "name": "Prepare post data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "RowNumber",
+              "value": "={{ $('Get ready posts').item.json.row_number }}",
+              "type": "number"
+            },
+            {
+              "id": "a2",
+              "name": "Caption",
+              "value": "={{ $('Get ready posts').item.json.Caption }}",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "ScheduledAt",
+              "value": "={{ $('Get ready posts').item.json.ScheduledAt }}",
+              "type": "string"
+            },
+            {
+              "id": "a4",
+              "name": "MediaId",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "a5",
+              "name": "MediaPath",
+              "value": "={{ $json.path }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "32f50a46-da00-4ef8-b8b2-8a741de5a596",
+      "name": "Post via Postiz",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        780,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.postiz.com/public/v1/posts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": {
+          "type": "={{ $json.ScheduledAt ? 'schedule' : 'now' }}",
+          "date": "={{ $json.ScheduledAt ? $json.ScheduledAt : $now.toISO() }}",
+          "posts": [
+            {
+              "integration": {
+                "id": "<INSTAGRAM_INTEGRATION_ID>"
+              },
+              "value": [
+                {
+                  "content": "={{ $json.Caption }}",
+                  "image": [
+                    {
+                      "id": "={{ $json.MediaId }}",
+                      "path": "={{ $json.MediaPath }}"
+                    }
+                  ]
+                }
+              ],
+              "settings": {
+                "__type": "instagram-standalone",
+                "post_type": "post"
+              }
+            },
+            {
+              "integration": {
+                "id": "<FACEBOOK_INTEGRATION_ID>"
+              },
+              "value": [
+                {
+                  "content": "={{ $json.Caption }}",
+                  "image": [
+                    {
+                      "id": "={{ $json.MediaId }}",
+                      "path": "={{ $json.MediaPath }}"
+                    }
+                  ]
+                }
+              ],
+              "settings": {
+                "__type": "facebook",
+                "post_type": "post"
+              }
+            },
+            {
+              "integration": {
+                "id": "<LINKEDIN_INTEGRATION_ID>"
+              },
+              "value": [
+                {
+                  "content": "={{ $json.Caption }}",
+                  "image": [
+                    {
+                      "id": "={{ $json.MediaId }}",
+                      "path": "={{ $json.MediaPath }}"
+                    }
+                  ]
+                }
+              ],
+              "settings": {
+                "__type": "linkedin-page"
+              }
+            },
+            {
+              "integration": {
+                "id": "<TIKTOK_INTEGRATION_ID>"
+              },
+              "value": [
+                {
+                  "content": "={{ $json.Caption }}",
+                  "image": [
+                    {
+                      "id": "={{ $json.MediaId }}",
+                      "path": "={{ $json.MediaPath }}"
+                    }
+                  ]
+                }
+              ],
+              "settings": {
+                "__type": "tiktok-business",
+                "content_posting_method": "UPLOAD",
+                "privacy_level": "PUBLIC_TO_EVERYONE",
+                "duet": true,
+                "stitch": true,
+                "comment": true,
+                "autoAddMusic": "no",
+                "brand_content_toggle": false,
+                "brand_organic_toggle": true
+              }
+            }
+          ],
+          "shortLink": false,
+          "tags": []
+        }
+      },
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "<YOUR_CREDENTIAL_ID>",
+          "name": "Postiz API Key"
+        }
+      }
+    },
+    {
+      "id": "658815ed-468b-4df0-9893-96adecd43eff",
+      "name": "Set status to Posted",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1080,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "<YOUR_SHEET_ID>",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "ContentQueue",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{ $('Prepare post data').item.json.RowNumber }}",
+            "Status": "Posted",
+            "PostedAt": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "row_number"
+          ]
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "<YOUR_CREDENTIAL_ID>",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every 15 min": {
+      "main": [
+        [
+          {
+            "node": "Get ready posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get ready posts": {
+      "main": [
+        [
+          {
+            "node": "Download media",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download media": {
+      "main": [
+        [
+          {
+            "node": "Upload media to Postiz",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload media to Postiz": {
+      "main": [
+        [
+          {
+            "node": "Prepare post data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare post data": {
+      "main": [
+        [
+          {
+            "node": "Post via Postiz",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post via Postiz": {
+      "main": [
+        [
+          {
+            "node": "Set status to Posted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

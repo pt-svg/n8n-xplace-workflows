@@ -1,0 +1,179 @@
+{
+  "name": "Lead score digest",
+  "nodes": [
+    {
+      "id": "47f3c14f-17cf-4a53-8b55-36a1ceb3634a",
+      "name": "Daily 07:30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 7,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "2084725b-e569-4ff2-99f0-c6d78a8c00b5",
+      "name": "Fetch high-score leads",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "authentication": "none",
+        "contentType": "json",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "<YOUR_SUPABASE_KEY>"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "jsonBody": "{}",
+        "method": "POST",
+        "options": {},
+        "sendBody": true,
+        "sendHeaders": true,
+        "specifyBody": "json",
+        "specifyHeaders": "keypair",
+        "url": "https://<YOUR_PROJECT_REF>.supabase.co/rest/v1/rpc/lead_score_digest"
+      }
+    },
+    {
+      "id": "c9b81966-e3a9-4e10-b7c4-7165833d7cfa",
+      "name": "Build digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const items = $input.all().map(i => i.json);\nif (items.length === 0) {\n  return [{ json: { skip: true, count: 0, telegramText: '' } }];\n}\nconst grouped = {};\nfor (const lead of items) {\n  const key = lead.unit + ' - ' + lead.source_type;\n  if (!grouped[key]) grouped[key] = [];\n  grouped[key].push(lead);\n}\nlet telegramText = 'Lead score digest\\n' + items.length + ' new real lead(s) (score 25+, last 24h):\\n\\n';\nfor (const group of Object.keys(grouped)) {\n  telegramText += group + ':\\n';\n  for (const l of grouped[group]) {\n    telegramText += '- Score ' + l.score + ': ' + (l.name || '-') + ' | ' + (l.email || '-') + ' | ' + (l.status || '-') + '\\n';\n  }\n  telegramText += '\\n';\n}\nreturn [{ json: { count: items.length, skip: false, telegramText } }];"
+      }
+    },
+    {
+      "id": "47ea8b6a-7739-4db6-b2d4-9a727a62e675",
+      "name": "New leads?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.skip }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "6b22078c-8775-4e86-994c-4dff809931e6",
+      "name": "Send digest via Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        896,
+        150
+      ],
+      "parameters": {
+        "additionalFields": {
+          "appendAttribution": false
+        },
+        "chatId": "<YOUR_CHAT_ID>",
+        "operation": "sendMessage",
+        "resource": "message",
+        "text": "={{ $json.telegramText }}"
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "<YOUR_CREDENTIAL_ID>",
+          "name": "Telegram Bot"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Daily 07:30": {
+      "main": [
+        [
+          {
+            "node": "Fetch high-score leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch high-score leads": {
+      "main": [
+        [
+          {
+            "node": "Build digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build digest": {
+      "main": [
+        [
+          {
+            "node": "New leads?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New leads?": {
+      "main": [
+        [
+          {
+            "node": "Send digest via Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

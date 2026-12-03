@@ -1,0 +1,157 @@
+{
+  "name": "Lead silence alarm",
+  "nodes": [
+    {
+      "id": "cedd1eee-8bfb-486d-8bbb-5eb7958cc66b",
+      "name": "Daily 08:30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 8,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ad2f63b1-3033-45f9-ab8e-288ef46ba91a",
+      "name": "Get lead status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://<YOUR_PROJECT_REF>.supabase.co/rest/v1/rpc/lead_silence_status",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "<YOUR_SUPABASE_KEY>"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {
+          "timeout": 20000
+        }
+      }
+    },
+    {
+      "id": "24177bea-85a3-4fb8-8cf6-da7f41357d12",
+      "name": "No real leads in 48h?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        520,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.real_leads_48h }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "looseTypeValidation": true
+      }
+    },
+    {
+      "id": "04a42a54-e5ae-4dae-8886-ba86ff5f491c",
+      "name": "Telegram alarm",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        800,
+        -100
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "<YOUR_CHAT_ID>",
+        "text": "=Lead silence alarm: no real lead in the last 48 hours (qualified: {{ $json.qualified_48h }}). Please check funnel, forms and channels.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "<YOUR_CREDENTIAL_ID>",
+          "name": "Telegram Bot"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Daily 08:30": {
+      "main": [
+        [
+          {
+            "node": "Get lead status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get lead status": {
+      "main": [
+        [
+          {
+            "node": "No real leads in 48h?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "No real leads in 48h?": {
+      "main": [
+        [
+          {
+            "node": "Telegram alarm",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
