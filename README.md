@@ -31,3 +31,7 @@ Agents that support skills (for example Claude) then know when and how to set th
 ## License
 
 MIT
+
+## Used in production
+
+These workflows run in the lead and content stack behind [Twinnar](https://twinnar.com) (interactive avatar presentations, made in Germany for Europe). Issues and pull requests are welcome.
