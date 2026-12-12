@@ -1,11 +1,12 @@
 # n8n workflows for lead monitoring and social auto-posting
 
-Three production-tested n8n workflows from the X-Place stack, cleaned of all credentials and IDs.
+Four n8n workflows from the X-Place stack, cleaned of all credentials and IDs.
 
 | File | What it does |
 |---|---|
 | `workflows/lead-score-digest.json` | Every morning: fetches new leads with score 25+ from a Supabase RPC and sends a Telegram digest |
 | `workflows/lead-silence-alarm.json` | Daily check: alerts via Telegram if no real lead arrived in 48 hours |
+| `workflows/repo-pulse.json` | Every Monday: reads stars, forks and open issues of your GitHub repos and sends a Telegram digest. Replace `<GITHUB_USER>` and the chat ID |
 | `workflows/auto-posting-postiz.json` | Every 15 minutes: reads ready posts from a Google Sheet queue, uploads media to Postiz and posts to Instagram, Facebook, LinkedIn and TikTok |
 
 ## Setup
